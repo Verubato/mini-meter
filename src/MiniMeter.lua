@@ -28,6 +28,40 @@ local libQTip = LibStub("LibQTip-1.0")
 local tooltip
 local cellProvider, cellPrototype = libQTip:CreateCellProvider()
 
+-- A panel opened from addon code is tainted and breaks on secret values, so each row clicks a micro button.
+local menuItems = {
+	{ Label = "Character Info", Buttons = { "CharacterMicroButton" } },
+	{ Label = "Professions", Icon = "Interface\\ICONS\\Trade_BlackSmithing", Buttons = { "ProfessionMicroButton" } },
+	{
+		Label = "Talents & Spellbook",
+		Icon = "Interface\\ICONS\\Ability_Marksmanship",
+		Buttons = { "PlayerSpellsMicroButton", "TalentMicroButton", "SpellbookMicroButton" },
+	},
+	{
+		Label = "Achievements",
+		Icon = "Interface\\ICONS\\Achievement_Quests_Completed_07",
+		Buttons = { "AchievementMicroButton" },
+	},
+	{ Label = "Quest Log", Icon = "Interface\\GossipFrame\\ActiveQuestIcon", Buttons = { "QuestLogMicroButton" } },
+	{ Label = "Housing Dashboard", Icon = "Interface\\ICONS\\Misc_RNRPaintButtonUp", Buttons = { "HousingMicroButton" } },
+	{
+		Label = "Guild & Communities",
+		Icon = "Interface\\ICONS\\INV_Shirt_GuildTabard_01",
+		Buttons = { "GuildMicroButton", "SocialsMicroButton" },
+	},
+	{ Label = "Group Finder", Icon = "Interface\\ICONS\\INV_Misc_Eye_02", Buttons = { "LFDMicroButton", "LFGMicroButton" } },
+	{
+		Label = "Warband Collections",
+		Icon = "Interface\\ICONS\\MountJournalPortrait",
+		Buttons = { "CollectionsMicroButton", "CompanionsMicroButton" },
+	},
+	{ Label = "Adventure Guide", Icon = "Interface\\ICONS\\INV_Misc_Book_07", Buttons = { "EJMicroButton" } },
+	{ Label = "Game Menu", Icon = "Interface\\ICONS\\INV_Gizmo_02", Buttons = { "MainMenuMicroButton" } },
+}
+
+-- Secure buttons laid over the menu rows, reused by row position.
+local overlays = {}
+
 function cellPrototype:InitializeCell()
 	self.texture = self:CreateTexture()
 	self.texture:SetAllPoints(self)
@@ -252,7 +286,115 @@ local function StartTicker()
 	ticker = C_Timer.NewTicker(db.UpdateInterval, OnTick)
 end
 
+local function HideOverlays()
+	for _, overlay in ipairs(overlays) do
+		overlay:ClearAllPoints()
+		overlay:Hide()
+	end
+end
+
+local function ReleaseMenu()
+	if tooltip then
+		libQTip:Release(tooltip)
+		tooltip = nil
+	end
+end
+
+---@param index number
+---@return table
+local function GetOverlay(index)
+	local overlay = overlays[index]
+
+	if overlay then
+		return overlay
+	end
+
+	overlay = CreateFrame("Button", addonName .. "MenuRow" .. index, UIParent, "SecureActionButtonTemplate")
+	-- A client that ignores useOnKeyDown fires on whichever press ActionButtonUseKeyDown names.
+	overlay:RegisterForClicks("LeftButtonDown", "LeftButtonUp")
+	overlay:SetAttribute("type", "click")
+	-- Mouse clicks must fire on release even when ActionButtonUseKeyDown is set.
+	overlay:SetAttribute("useOnKeyDown", false)
+	overlay:SetHighlightTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight", "ADD")
+	overlay:SetScript("PostClick", function(_, _, down)
+		-- Releasing on the press would hide the button before the release it acts on.
+		if not down then
+			ReleaseMenu()
+		end
+	end)
+	overlays[index] = overlay
+
+	return overlay
+end
+
+---@param names string[]
+---@return table?
+local function FindMicroButton(names)
+	for _, name in ipairs(names) do
+		local button = _G[name]
+
+		-- The client keeps a button it has no use for yet, like talents before level 10, hidden.
+		-- IsVisible would drop every row when a bar addon hides the micro menu.
+		if button and button:IsShown() then
+			return button
+		end
+	end
+end
+
+local function ShowMicroMenu()
+	if InCombatLockdown() then
+		return
+	end
+
+	ReleaseMenu()
+
+	tooltip = libQTip:Acquire("MiniMeterTooltip", 2, "LEFT", "LEFT")
+	tooltip:Clear()
+	-- A secure button can only be hidden out of combat, and the menu is only ever released then.
+	tooltip.OnRelease = HideOverlays
+
+	local rows = {}
+
+	for _, item in ipairs(menuItems) do
+		local button = FindMicroButton(item.Buttons)
+
+		if button then
+			local y = tooltip:AddLine()
+
+			if item.Icon then
+				tooltip:SetCell(y, 1, item.Icon, cellProvider)
+			else
+				tooltip:SetCell(y, 1, "", cellProvider, { 0.2, 0.8, 0.2, 0.8 }, "player")
+			end
+
+			tooltip:SetCell(y, 2, item.Label)
+			rows[#rows + 1] = { Line = y, Button = button }
+		end
+	end
+
+	tooltip:SetAutoHideDelay(0.1, draggable)
+	tooltip:SmartAnchorTo(draggable)
+	tooltip:Show()
+
+	for index, row in ipairs(rows) do
+		local line = tooltip.lines[row.Line]
+		local overlay = GetOverlay(index)
+
+		overlay:SetAttribute("clickbutton", row.Button)
+		overlay:SetFrameStrata(tooltip:GetFrameStrata())
+		overlay:SetFrameLevel(line:GetFrameLevel() + 10)
+		overlay:SetAllPoints(line)
+		overlay:Show()
+	end
+end
+
 local function OnEvent(_, event)
+	-- The last moment the menu's secure buttons can still be hidden.
+	if event == "PLAYER_REGEN_DISABLED" then
+		ReleaseMenu()
+		return
+	end
+
 	-- Equipping a fresh item moves the total without any item's durability changing, so both
 	-- events matter. They arrive in bursts, and the ticker is soon enough for a durability
 	-- readout, so this only marks the value stale.
@@ -264,152 +406,6 @@ local function OnEvent(_, event)
 	mini:ApplyPosition(draggable, db, config.DbDefaults)
 	AnchorText()
 	UpdateText()
-end
-
-local function MouseHandler(event, func, button, ...)
-	func(event, func, button, ...)
-	libQTip:Release(tooltip)
-	tooltip = nil
-end
-
-local function ShowMicroMenu()
-	if InCombatLockdown() then
-		return
-	end
-
-	if tooltip then
-		libQTip:Release(tooltip)
-	end
-
-	tooltip = libQTip:Acquire("MiniMeterTooltip", 2, "LEFT", "LEFT")
-	tooltip:Clear()
-
-	-- Character Info with portrait
-	local y = tooltip:AddLine()
-	tooltip:SetCell(y, 1, "", cellProvider, { 0.2, 0.8, 0.2, 0.8 }, "player")
-	tooltip:SetCell(y, 2, "Character Info")
-	tooltip:SetLineScript(y, "OnMouseUp", MouseHandler, function()
-		if ToggleCharacter then
-			ToggleCharacter("PaperDollFrame")
-		end
-	end)
-
-	-- Professions
-	y = tooltip:AddLine()
-	tooltip:SetCell(y, 1, "Interface\\ICONS\\Trade_BlackSmithing", cellProvider)
-	tooltip:SetCell(y, 2, "Professions")
-	tooltip:SetLineScript(y, "OnMouseUp", MouseHandler, function()
-		if not InCombatLockdown() and ToggleProfessionsBook then
-			ToggleProfessionsBook()
-		end
-	end)
-
-	-- Talents & Spellbook
-	y = tooltip:AddLine()
-	tooltip:SetCell(y, 1, "Interface\\ICONS\\Ability_Marksmanship", cellProvider)
-	tooltip:SetCell(y, 2, "Talents & Spellbook")
-	tooltip:SetLineScript(y, "OnMouseUp", MouseHandler, function()
-		if not InCombatLockdown() then
-			if ToggleTalentFrame then
-				ToggleTalentFrame()
-			elseif TogglePlayerSpellsFrame then
-				TogglePlayerSpellsFrame()
-			end
-		end
-	end)
-
-	-- Achievements
-	y = tooltip:AddLine()
-	tooltip:SetCell(y, 1, "Interface\\ICONS\\Achievement_Quests_Completed_07", cellProvider)
-	tooltip:SetCell(y, 2, "Achievements")
-	tooltip:SetLineScript(y, "OnMouseUp", MouseHandler, function()
-		if ToggleAchievementFrame then
-			ToggleAchievementFrame()
-		end
-	end)
-
-	-- Quest Log
-	y = tooltip:AddLine()
-	tooltip:SetCell(y, 1, "Interface\\GossipFrame\\ActiveQuestIcon", cellProvider)
-	tooltip:SetCell(y, 2, "Quest Log")
-	tooltip:SetLineScript(y, "OnMouseUp", MouseHandler, function()
-		if ToggleQuestLog then
-			ToggleQuestLog()
-		end
-	end)
-
-	-- Housing Dashboard
-	y = tooltip:AddLine()
-	tooltip:SetCell(y, 1, "Interface\\ICONS\\Misc_RNRPaintButtonUp", cellProvider)
-	tooltip:SetCell(y, 2, "Housing Dashboard")
-	tooltip:SetLineScript(y, "OnMouseUp", MouseHandler, function()
-		if HousingMicroButton then
-			HousingMicroButton:Click()
-		end
-	end)
-
-	-- Guild & Communities
-	y = tooltip:AddLine()
-	tooltip:SetCell(y, 1, "Interface\\ICONS\\INV_Shirt_GuildTabard_01", cellProvider)
-	tooltip:SetCell(y, 2, "Guild & Communities")
-	tooltip:SetLineScript(y, "OnMouseUp", MouseHandler, function()
-		if ToggleGuildFrame then
-			ToggleGuildFrame()
-		end
-	end)
-
-	-- Group Finder
-	y = tooltip:AddLine()
-	tooltip:SetCell(y, 1, "Interface\\ICONS\\INV_Misc_Eye_02", cellProvider)
-	tooltip:SetCell(y, 2, "Group Finder")
-	tooltip:SetLineScript(y, "OnMouseUp", MouseHandler, function()
-		-- Classic clients have no PVEFrame.
-		if PVEFrame_ToggleFrame then
-			PVEFrame_ToggleFrame()
-		elseif LFDMicroButton then
-			LFDMicroButton:Click()
-		elseif LFGMicroButton then
-			LFGMicroButton:Click()
-		end
-	end)
-
-	-- Warband Collections
-	y = tooltip:AddLine()
-	tooltip:SetCell(y, 1, "Interface\\ICONS\\MountJournalPortrait", cellProvider)
-	tooltip:SetCell(y, 2, "Warband Collections")
-	tooltip:SetLineScript(y, "OnMouseUp", MouseHandler, function()
-		if ToggleCollectionsJournal then
-			ToggleCollectionsJournal()
-		end
-	end)
-
-	-- Adventure Guide
-	y = tooltip:AddLine()
-	tooltip:SetCell(y, 1, "Interface\\ICONS\\INV_Misc_Book_07", cellProvider)
-	tooltip:SetCell(y, 2, "Adventure Guide")
-	tooltip:SetLineScript(y, "OnMouseUp", MouseHandler, function()
-		if ToggleEncounterJournal then
-			ToggleEncounterJournal()
-		end
-	end)
-
-	-- Game Menu
-	y = tooltip:AddLine()
-	tooltip:SetCell(y, 1, "Interface\\ICONS\\INV_Gizmo_02", cellProvider)
-	tooltip:SetCell(y, 2, "Game Menu")
-	tooltip:SetLineScript(y, "OnMouseUp", MouseHandler, function()
-		if not InCombatLockdown() then
-			if GameMenuFrame and GameMenuFrame:IsShown() then
-				HideUIPanel(GameMenuFrame)
-			else
-				ShowUIPanel(GameMenuFrame)
-			end
-		end
-	end)
-
-	tooltip:SetAutoHideDelay(0.1, draggable)
-	tooltip:SmartAnchorTo(draggable)
-	tooltip:Show()
 end
 
 local function ApplyLockState()
@@ -481,6 +477,7 @@ local function Init()
 	eventsFrame:RegisterEvent("PLAYER_ENTERING_WORLD")
 	eventsFrame:RegisterEvent("UPDATE_INVENTORY_DURABILITY")
 	eventsFrame:RegisterEvent("PLAYER_EQUIPMENT_CHANGED")
+	eventsFrame:RegisterEvent("PLAYER_REGEN_DISABLED")
 	eventsFrame:SetScript("OnEvent", OnEvent)
 
 	draggable = CreateFrame("Frame", addonName .. "Frame", UIParent)

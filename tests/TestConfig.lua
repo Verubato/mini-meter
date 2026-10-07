@@ -313,131 +313,165 @@ fw.describe("MiniMeter - font media subscription", function()
 	end)
 end)
 
+local microButtonNames = {
+	"CharacterMicroButton",
+	"ProfessionMicroButton",
+	"PlayerSpellsMicroButton",
+	"TalentMicroButton",
+	"SpellbookMicroButton",
+	"AchievementMicroButton",
+	"QuestLogMicroButton",
+	"HousingMicroButton",
+	"GuildMicroButton",
+	"SocialsMicroButton",
+	"LFDMicroButton",
+	"LFGMicroButton",
+	"CollectionsMicroButton",
+	"EJMicroButton",
+	"MainMenuMicroButton",
+}
+
 ---The real LibQTip needs a client to draw, so a test hands the menu a tooltip that keeps each
----row's label and click handler.
----@return table rows
+---row's label and line frame.
+---@return string[] labels, table tooltip
 local function OpenMicroMenu()
 	local libQTip = LibStub("LibQTip-1.0")
-	local realAcquire, realRelease = libQTip.Acquire, libQTip.Release
-	local rows = {}
-	local fake = {}
+	local realAcquire = libQTip.Acquire
+	local labels = {}
+	local fake = { lines = {} }
 
 	function fake:Clear() end
 	function fake:SetAutoHideDelay() end
 	function fake:SmartAnchorTo() end
 	function fake:Show() end
 
+	function fake:GetFrameStrata()
+		return "TOOLTIP"
+	end
+
 	function fake:AddLine()
-		rows[#rows + 1] = {}
-		return #rows
+		self.lines[#self.lines + 1] = CreateFrame("Frame")
+		return #self.lines
 	end
 
 	function fake:SetCell(y, column, value)
 		if column == 2 then
-			rows[y].Label = value
-		end
-	end
-
-	function fake:SetLineScript(y, _, handler, func)
-		rows[y].Click = function()
-			handler(nil, func)
+			labels[y] = value
 		end
 	end
 
 	libQTip.Acquire = function()
 		return fake
 	end
-	libQTip.Release = function() end
 
 	local frame = _G["MiniMeterFrame"]
 	local ok, err = pcall(frame:GetScript("OnEnter"), frame)
 
-	libQTip.Acquire, libQTip.Release = realAcquire, realRelease
+	libQTip.Acquire = realAcquire
 
 	if not ok then
 		error(err, 0)
 	end
 
-	local byLabel = {}
-
-	for _, row in ipairs(rows) do
-		byLabel[row.Label] = row
-	end
-
-	return byLabel
+	return labels, fake
 end
 
 fw.describe("MiniMeter - micro menu", function()
+	-- Each run installs a fresh mock, so the buttons a test takes away come back for the next.
 	fw.before_each(function()
 		harness.Run("MiniMeter")
 		MiniMeterDB.MicroMenuEnabled = true
+
+		for _, name in ipairs(microButtonNames) do
+			_G[name] = nil
+		end
 	end)
 
-	fw.it("Group Finder opens the classic finder when the client has no PVEFrame", function()
-		local clicked = false
-		local realToggle, realLfd, realLfg = PVEFrame_ToggleFrame, LFDMicroButton, LFGMicroButton
+	fw.it("lists only the rows whose micro button the client has", function()
+		CharacterMicroButton = CreateFrame("Button", "CharacterMicroButton")
+		LFGMicroButton = CreateFrame("Button", "LFGMicroButton")
 
-		PVEFrame_ToggleFrame = nil
-		LFDMicroButton = nil
-		LFGMicroButton = {
-			Click = function()
-				clicked = true
-			end,
-		}
+		local labels = OpenMicroMenu()
+
+		fw.eq(#labels, 2, "two rows")
+		fw.eq(labels[1], "Character Info", "first row")
+		fw.eq(labels[2], "Group Finder", "second row")
+	end)
+
+	fw.it("skips a micro button the client keeps hidden", function()
+		CharacterMicroButton = CreateFrame("Button", "CharacterMicroButton")
+		TalentMicroButton = CreateFrame("Button", "TalentMicroButton")
+		TalentMicroButton:Hide()
+		SpellbookMicroButton = CreateFrame("Button", "SpellbookMicroButton")
+
+		OpenMicroMenu()
+
+		fw.eq(_G["MiniMeterMenuRow2"]:GetAttribute("clickbutton"), SpellbookMicroButton, "the spellbook stands in")
+	end)
+
+	fw.it("keeps the menu open until the click is released", function()
+		CharacterMicroButton = CreateFrame("Button", "CharacterMicroButton")
+
+		local libQTip = LibStub("LibQTip-1.0")
+		local realRelease = libQTip.Release
+		local released = 0
+
+		libQTip.Release = function()
+			released = released + 1
+		end
 
 		local ok, err = pcall(function()
-			local row = OpenMicroMenu()["Group Finder"]
-			fw.not_nil(row, "fixture: the Group Finder row exists")
-			row.Click()
+			OpenMicroMenu()
+			local postClick = _G["MiniMeterMenuRow1"]:GetScript("PostClick")
+			postClick(_G["MiniMeterMenuRow1"], "LeftButton", true)
+			fw.eq(released, 0, "still open after the press")
+			postClick(_G["MiniMeterMenuRow1"], "LeftButton", false)
+			fw.eq(released, 1, "released after the release")
 		end)
 
-		PVEFrame_ToggleFrame, LFDMicroButton, LFGMicroButton = realToggle, realLfd, realLfg
+		libQTip.Release = realRelease
 
 		if not ok then
 			error(err, 0)
 		end
-
-		fw.eq(clicked, true, "the group finder micro button was clicked")
 	end)
 
-	fw.it("every row clicks cleanly on a client missing its panel", function()
-		local names = {
-			"ToggleCharacter",
-			"ToggleProfessionsBook",
-			"ToggleTalentFrame",
-			"TogglePlayerSpellsFrame",
-			"ToggleAchievementFrame",
-			"ToggleQuestLog",
-			"HousingMicroButton",
-			"ToggleGuildFrame",
-			"PVEFrame_ToggleFrame",
-			"LFDMicroButton",
-			"LFGMicroButton",
-			"ToggleCollectionsJournal",
-			"ToggleEncounterJournal",
-		}
-		local saved = {}
+	fw.it("has each row's secure button click the micro button", function()
+		CharacterMicroButton = CreateFrame("Button", "CharacterMicroButton")
+		LFGMicroButton = CreateFrame("Button", "LFGMicroButton")
 
-		for _, name in ipairs(names) do
-			saved[name] = _G[name]
-			_G[name] = nil
+		local _, tooltip = OpenMicroMenu()
+		local first, second = _G["MiniMeterMenuRow1"], _G["MiniMeterMenuRow2"]
+
+		fw.not_nil(first, "the first row has a secure button")
+		fw.eq(first:GetAttribute("type"), "click", "it clicks another button")
+		fw.eq(first:GetAttribute("clickbutton"), CharacterMicroButton, "the character micro button")
+		fw.eq(second:GetAttribute("clickbutton"), LFGMicroButton, "the classic group finder button")
+		fw.eq(first:IsShown(), true, "shown over its row")
+
+		tooltip:OnRelease()
+
+		fw.eq(first:IsShown(), false, "hidden once the menu is released")
+	end)
+
+	fw.it("closes the menu as combat starts", function()
+		CharacterMicroButton = CreateFrame("Button", "CharacterMicroButton")
+
+		local libQTip = LibStub("LibQTip-1.0")
+		local realRelease = libQTip.Release
+		local released
+
+		libQTip.Release = function(_, tooltip)
+			released = tooltip
 		end
 
 		local ok, err = pcall(function()
-			local count = 0
-
-			for label, row in pairs(OpenMicroMenu()) do
-				local clicked, clickError = pcall(row.Click)
-				fw.eq(clicked, true, label .. " clicks without error: " .. tostring(clickError))
-				count = count + 1
-			end
-
-			fw.eq(count, 11, "every row was clicked")
+			local _, tooltip = OpenMicroMenu()
+			WowMock.FireEvent("PLAYER_REGEN_DISABLED")
+			fw.eq(released, tooltip, "the menu was released")
 		end)
 
-		for _, name in ipairs(names) do
-			_G[name] = saved[name]
-		end
+		libQTip.Release = realRelease
 
 		if not ok then
 			error(err, 0)
