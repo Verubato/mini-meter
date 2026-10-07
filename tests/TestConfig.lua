@@ -312,3 +312,135 @@ fw.describe("MiniMeter - font media subscription", function()
 		fw.eq(CountFontRows(dd) - rowsBefore, 1, "two names resolving to one file add a single row")
 	end)
 end)
+
+---The real LibQTip needs a client to draw, so a test hands the menu a tooltip that keeps each
+---row's label and click handler.
+---@return table rows
+local function OpenMicroMenu()
+	local libQTip = LibStub("LibQTip-1.0")
+	local realAcquire, realRelease = libQTip.Acquire, libQTip.Release
+	local rows = {}
+	local fake = {}
+
+	function fake:Clear() end
+	function fake:SetAutoHideDelay() end
+	function fake:SmartAnchorTo() end
+	function fake:Show() end
+
+	function fake:AddLine()
+		rows[#rows + 1] = {}
+		return #rows
+	end
+
+	function fake:SetCell(y, column, value)
+		if column == 2 then
+			rows[y].Label = value
+		end
+	end
+
+	function fake:SetLineScript(y, _, handler, func)
+		rows[y].Click = function()
+			handler(nil, func)
+		end
+	end
+
+	libQTip.Acquire = function()
+		return fake
+	end
+	libQTip.Release = function() end
+
+	local frame = _G["MiniMeterFrame"]
+	local ok, err = pcall(frame:GetScript("OnEnter"), frame)
+
+	libQTip.Acquire, libQTip.Release = realAcquire, realRelease
+
+	if not ok then
+		error(err, 0)
+	end
+
+	local byLabel = {}
+
+	for _, row in ipairs(rows) do
+		byLabel[row.Label] = row
+	end
+
+	return byLabel
+end
+
+fw.describe("MiniMeter - micro menu", function()
+	fw.before_each(function()
+		harness.Run("MiniMeter")
+		MiniMeterDB.MicroMenuEnabled = true
+	end)
+
+	fw.it("Group Finder opens the classic finder when the client has no PVEFrame", function()
+		local clicked = false
+		local realToggle, realLfd, realLfg = PVEFrame_ToggleFrame, LFDMicroButton, LFGMicroButton
+
+		PVEFrame_ToggleFrame = nil
+		LFDMicroButton = nil
+		LFGMicroButton = {
+			Click = function()
+				clicked = true
+			end,
+		}
+
+		local ok, err = pcall(function()
+			local row = OpenMicroMenu()["Group Finder"]
+			fw.not_nil(row, "fixture: the Group Finder row exists")
+			row.Click()
+		end)
+
+		PVEFrame_ToggleFrame, LFDMicroButton, LFGMicroButton = realToggle, realLfd, realLfg
+
+		if not ok then
+			error(err, 0)
+		end
+
+		fw.eq(clicked, true, "the group finder micro button was clicked")
+	end)
+
+	fw.it("every row clicks cleanly on a client missing its panel", function()
+		local names = {
+			"ToggleCharacter",
+			"ToggleProfessionsBook",
+			"ToggleTalentFrame",
+			"TogglePlayerSpellsFrame",
+			"ToggleAchievementFrame",
+			"ToggleQuestLog",
+			"HousingMicroButton",
+			"ToggleGuildFrame",
+			"PVEFrame_ToggleFrame",
+			"LFDMicroButton",
+			"LFGMicroButton",
+			"ToggleCollectionsJournal",
+			"ToggleEncounterJournal",
+		}
+		local saved = {}
+
+		for _, name in ipairs(names) do
+			saved[name] = _G[name]
+			_G[name] = nil
+		end
+
+		local ok, err = pcall(function()
+			local count = 0
+
+			for label, row in pairs(OpenMicroMenu()) do
+				local clicked, clickError = pcall(row.Click)
+				fw.eq(clicked, true, label .. " clicks without error: " .. tostring(clickError))
+				count = count + 1
+			end
+
+			fw.eq(count, 11, "every row was clicked")
+		end)
+
+		for _, name in ipairs(names) do
+			_G[name] = saved[name]
+		end
+
+		if not ok then
+			error(err, 0)
+		end
+	end)
+end)

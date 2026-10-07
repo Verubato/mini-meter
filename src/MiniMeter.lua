@@ -289,7 +289,9 @@ local function ShowMicroMenu()
 	tooltip:SetCell(y, 1, "", cellProvider, { 0.2, 0.8, 0.2, 0.8 }, "player")
 	tooltip:SetCell(y, 2, "Character Info")
 	tooltip:SetLineScript(y, "OnMouseUp", MouseHandler, function()
-		ToggleCharacter("PaperDollFrame")
+		if ToggleCharacter then
+			ToggleCharacter("PaperDollFrame")
+		end
 	end)
 
 	-- Professions
@@ -297,7 +299,7 @@ local function ShowMicroMenu()
 	tooltip:SetCell(y, 1, "Interface\\ICONS\\Trade_BlackSmithing", cellProvider)
 	tooltip:SetCell(y, 2, "Professions")
 	tooltip:SetLineScript(y, "OnMouseUp", MouseHandler, function()
-		if not InCombatLockdown() then
+		if not InCombatLockdown() and ToggleProfessionsBook then
 			ToggleProfessionsBook()
 		end
 	end)
@@ -321,7 +323,9 @@ local function ShowMicroMenu()
 	tooltip:SetCell(y, 1, "Interface\\ICONS\\Achievement_Quests_Completed_07", cellProvider)
 	tooltip:SetCell(y, 2, "Achievements")
 	tooltip:SetLineScript(y, "OnMouseUp", MouseHandler, function()
-		ToggleAchievementFrame()
+		if ToggleAchievementFrame then
+			ToggleAchievementFrame()
+		end
 	end)
 
 	-- Quest Log
@@ -329,7 +333,9 @@ local function ShowMicroMenu()
 	tooltip:SetCell(y, 1, "Interface\\GossipFrame\\ActiveQuestIcon", cellProvider)
 	tooltip:SetCell(y, 2, "Quest Log")
 	tooltip:SetLineScript(y, "OnMouseUp", MouseHandler, function()
-		ToggleQuestLog()
+		if ToggleQuestLog then
+			ToggleQuestLog()
+		end
 	end)
 
 	-- Housing Dashboard
@@ -347,7 +353,9 @@ local function ShowMicroMenu()
 	tooltip:SetCell(y, 1, "Interface\\ICONS\\INV_Shirt_GuildTabard_01", cellProvider)
 	tooltip:SetCell(y, 2, "Guild & Communities")
 	tooltip:SetLineScript(y, "OnMouseUp", MouseHandler, function()
-		ToggleGuildFrame()
+		if ToggleGuildFrame then
+			ToggleGuildFrame()
+		end
 	end)
 
 	-- Group Finder
@@ -355,7 +363,14 @@ local function ShowMicroMenu()
 	tooltip:SetCell(y, 1, "Interface\\ICONS\\INV_Misc_Eye_02", cellProvider)
 	tooltip:SetCell(y, 2, "Group Finder")
 	tooltip:SetLineScript(y, "OnMouseUp", MouseHandler, function()
-		PVEFrame_ToggleFrame()
+		-- Classic clients have no PVEFrame.
+		if PVEFrame_ToggleFrame then
+			PVEFrame_ToggleFrame()
+		elseif LFDMicroButton then
+			LFDMicroButton:Click()
+		elseif LFGMicroButton then
+			LFGMicroButton:Click()
+		end
 	end)
 
 	-- Warband Collections
@@ -363,7 +378,9 @@ local function ShowMicroMenu()
 	tooltip:SetCell(y, 1, "Interface\\ICONS\\MountJournalPortrait", cellProvider)
 	tooltip:SetCell(y, 2, "Warband Collections")
 	tooltip:SetLineScript(y, "OnMouseUp", MouseHandler, function()
-		ToggleCollectionsJournal()
+		if ToggleCollectionsJournal then
+			ToggleCollectionsJournal()
+		end
 	end)
 
 	-- Adventure Guide
@@ -371,7 +388,9 @@ local function ShowMicroMenu()
 	tooltip:SetCell(y, 1, "Interface\\ICONS\\INV_Misc_Book_07", cellProvider)
 	tooltip:SetCell(y, 2, "Adventure Guide")
 	tooltip:SetLineScript(y, "OnMouseUp", MouseHandler, function()
-		ToggleEncounterJournal()
+		if ToggleEncounterJournal then
+			ToggleEncounterJournal()
+		end
 	end)
 
 	-- Game Menu
