@@ -52,11 +52,12 @@ Colors used: default white (255,255,255), bad red (231,76,60), ok yellow (241,19
 
 Hovering the meter text opens a menu (when "Enable Micro Menu" is on) with these entries, each opening the matching game window on click:
 
-Character Info, Professions, Talents & Spellbook, Achievements, Quest Log, Housing Dashboard, Guild & Communities, Group Finder, Warband Collections, Adventure Guide, Game Menu.
+Character Info, Professions, Talents & Spellbook, Achievements, Quest Log, Housing Dashboard, Guild & Communities, Group Finder, Warband Collections, Adventure Guide.
 
-- The menu will not open at all while you are in combat.
-- Professions, Talents & Spellbook, and Game Menu also do nothing when clicked in combat.
-- Housing Dashboard only works on clients that have the housing micro button.
+- The menu will not open at all while you are in combat, and it closes as combat starts.
+- An entry only appears when the client has that window's micro button and the button is usable, so a client or level without a window leaves its entry out.
+- Adventure Guide is left out on WoW Forever, whose own button for it is broken.
+- There is no Game Menu entry. Press Escape.
 
 ## Settings
 
@@ -116,7 +117,7 @@ The "Reset to Defaults" button (top right of the options panel) asks "Reset ever
 - "Everything is white / no colors": turn on "Enable Colors".
 - "Durability isn't showing": it is hidden when nothing you have equipped has durability. Also check "Enable Durability".
 - "The micro menu doesn't open": turn on "Enable Micro Menu". It never opens while you are in combat.
-- "A menu entry does nothing": Professions, Talents & Spellbook, and Game Menu are blocked in combat. Housing Dashboard needs a client with the housing button.
+- "A menu entry is missing": entries only appear for windows the client and your level have. Adventure Guide is left out on WoW Forever, and Game Menu was removed. Press Escape for it.
 - "My custom text lost the number": the format must contain $value; that token is replaced with the value.
 - "/mm doesn't open MiniMeter": /mm belongs to MiniMarkers. Use /minimeter or /mmeter.
 - "Options won't open in combat": expected on Midnight-era clients; leave combat first.

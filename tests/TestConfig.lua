@@ -328,7 +328,6 @@ local microButtonNames = {
 	"LFGMicroButton",
 	"CollectionsMicroButton",
 	"EJMicroButton",
-	"MainMenuMicroButton",
 }
 
 ---The real LibQTip needs a client to draw, so a test hands the menu a tooltip that keeps each
@@ -413,6 +412,16 @@ fw.describe("MiniMeter - micro menu", function()
 		CharacterMicroButton = CreateFrame("Button", "CharacterMicroButton")
 		EJMicroButton = CreateFrame("Button", "EJMicroButton")
 		EJMicroButton:Disable()
+
+		local labels = OpenMicroMenu()
+
+		fw.eq(#labels, 1, "only the character row")
+	end)
+
+	fw.it("skips the adventure guide on a client without its toggle", function()
+		CharacterMicroButton = CreateFrame("Button", "CharacterMicroButton")
+		EJMicroButton = CreateFrame("Button", "EJMicroButton")
+		ToggleEncounterJournal = nil
 
 		local labels = OpenMicroMenu()
 

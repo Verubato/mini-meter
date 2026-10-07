@@ -55,8 +55,13 @@ local menuItems = {
 		Icon = "Interface\\ICONS\\MountJournalPortrait",
 		Buttons = { "CollectionsMicroButton", "CompanionsMicroButton" },
 	},
-	{ Label = "Adventure Guide", Icon = "Interface\\ICONS\\INV_Misc_Book_07", Buttons = { "EJMicroButton" } },
-	{ Label = "Game Menu", Icon = "Interface\\ICONS\\INV_Gizmo_02", Buttons = { "MainMenuMicroButton" } },
+	-- WoW Forever keeps the button but not the toggle its click calls.
+	{
+		Label = "Adventure Guide",
+		Icon = "Interface\\ICONS\\INV_Misc_Book_07",
+		Buttons = { "EJMicroButton" },
+		Requires = "ToggleEncounterJournal",
+	},
 }
 
 -- Secure buttons laid over the menu rows, reused by row position.
@@ -358,7 +363,7 @@ local function ShowMicroMenu()
 	for _, item in ipairs(menuItems) do
 		local button = FindMicroButton(item.Buttons)
 
-		if button then
+		if button and (not item.Requires or _G[item.Requires]) then
 			local y = tooltip:AddLine()
 
 			if item.Icon then
