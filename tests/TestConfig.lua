@@ -359,6 +359,13 @@ local function OpenMicroMenu()
 		end
 	end
 
+	function fake:SetCellTextColor(y, column, r)
+		if column == 2 then
+			self.greyed = self.greyed or {}
+			self.greyed[y] = r == GRAY_FONT_COLOR.r
+		end
+	end
+
 	libQTip.Acquire = function()
 		return fake
 	end
@@ -408,14 +415,28 @@ fw.describe("MiniMeter - micro menu", function()
 		fw.eq(_G["MiniMeterMenuRow2"]:GetAttribute("clickbutton"), SpellbookMicroButton, "the spellbook stands in")
 	end)
 
-	fw.it("skips a micro button the client keeps disabled", function()
-		CharacterMicroButton = CreateFrame("Button", "CharacterMicroButton")
-		EJMicroButton = CreateFrame("Button", "EJMicroButton")
-		EJMicroButton:Disable()
+	fw.it("greys out a level-gated row with nothing to click", function()
+		LFDMicroButton = CreateFrame("Button", "LFDMicroButton")
+		LFDMicroButton:Disable()
+		CollectionsMicroButton = CreateFrame("Button", "CollectionsMicroButton")
 
-		local labels = OpenMicroMenu()
+		local labels, tooltip = OpenMicroMenu()
 
-		fw.eq(#labels, 1, "only the character row")
+		fw.eq(labels[1], "Group Finder", "the gated row is listed")
+		fw.eq(tooltip.greyed and tooltip.greyed[1], true, "and greyed out")
+		fw.falsy(tooltip.greyed[2], "the usable row keeps its colour")
+		fw.eq(_G["MiniMeterMenuRow1"]:GetAttribute("clickbutton"), CollectionsMicroButton, "only the next row clicks")
+		fw.is_nil(_G["MiniMeterMenuRow2"], "no secure button for the gated row")
+	end)
+
+	fw.it("prefers a usable button over a disabled one for the same row", function()
+		LFDMicroButton = CreateFrame("Button", "LFDMicroButton")
+		LFDMicroButton:Disable()
+		LFGMicroButton = CreateFrame("Button", "LFGMicroButton")
+
+		OpenMicroMenu()
+
+		fw.eq(_G["MiniMeterMenuRow1"]:GetAttribute("clickbutton"), LFGMicroButton, "the usable button wins")
 	end)
 
 	fw.it("skips the adventure guide on a client without its toggle", function()

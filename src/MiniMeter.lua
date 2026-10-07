@@ -335,15 +335,23 @@ end
 ---@param names string[]
 ---@return table?
 local function FindMicroButton(names)
+	local disabled
+
 	for _, name in ipairs(names) do
 		local button = _G[name]
 
-		-- The client hides or disables a button it has no use for yet, like talents before level 10.
+		-- The client hides a button it has no use for, like talents before level 10.
 		-- IsVisible would drop every row when a bar addon hides the micro menu.
-		if button and button:IsShown() and button:IsEnabled() then
-			return button
+		if button and button:IsShown() then
+			if button:IsEnabled() then
+				return button
+			end
+
+			disabled = disabled or button
 		end
 	end
+
+	return disabled
 end
 
 local function ShowMicroMenu()
@@ -373,7 +381,13 @@ local function ShowMicroMenu()
 			end
 
 			tooltip:SetCell(y, 2, item.Label)
-			rows[#rows + 1] = { Line = y, Button = button }
+
+			-- A level-gated button is disabled, so its row is greyed out with nothing to click.
+			if button:IsEnabled() then
+				rows[#rows + 1] = { Line = y, Button = button }
+			else
+				tooltip:SetCellTextColor(y, 2, GRAY_FONT_COLOR.r, GRAY_FONT_COLOR.g, GRAY_FONT_COLOR.b)
+			end
 		end
 	end
 

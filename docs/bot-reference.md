@@ -55,7 +55,7 @@ Hovering the meter text opens a menu (when "Enable Micro Menu" is on) with these
 Character Info, Professions, Talents & Spellbook, Achievements, Quest Log, Housing Dashboard, Guild & Communities, Group Finder, Warband Collections, Adventure Guide.
 
 - The menu will not open at all while you are in combat, and it closes as combat starts.
-- An entry only appears when the client has that window's micro button and the button is usable, so a client or level without a window leaves its entry out.
+- An entry only appears when the client has that window's micro button. An entry your level has not unlocked yet, like Group Finder before level 10, shows greyed out and does nothing.
 - Adventure Guide is left out on WoW Forever, whose own button for it is broken.
 - There is no Game Menu entry. Press Escape.
 
@@ -117,7 +117,7 @@ The "Reset to Defaults" button (top right of the options panel) asks "Reset ever
 - "Everything is white / no colors": turn on "Enable Colors".
 - "Durability isn't showing": it is hidden when nothing you have equipped has durability. Also check "Enable Durability".
 - "The micro menu doesn't open": turn on "Enable Micro Menu". It never opens while you are in combat.
-- "A menu entry is missing": entries only appear for windows the client and your level have. Adventure Guide is left out on WoW Forever, and Game Menu was removed. Press Escape for it.
+- "A menu entry is missing or greyed out": entries only appear for windows the client has, and greyed out ones unlock with level. Adventure Guide is left out on WoW Forever, and Game Menu was removed. Press Escape for it.
 - "My custom text lost the number": the format must contain $value; that token is replaced with the value.
 - "/mm doesn't open MiniMeter": /mm belongs to MiniMarkers. Use /minimeter or /mmeter.
 - "Options won't open in combat": expected on Midnight-era clients; leave combat first.
