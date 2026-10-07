@@ -333,9 +333,9 @@ local function FindMicroButton(names)
 	for _, name in ipairs(names) do
 		local button = _G[name]
 
-		-- The client keeps a button it has no use for yet, like talents before level 10, hidden.
+		-- The client hides or disables a button it has no use for yet, like talents before level 10.
 		-- IsVisible would drop every row when a bar addon hides the micro menu.
-		if button and button:IsShown() then
+		if button and button:IsShown() and button:IsEnabled() then
 			return button
 		end
 	end

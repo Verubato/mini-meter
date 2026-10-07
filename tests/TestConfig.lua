@@ -409,6 +409,16 @@ fw.describe("MiniMeter - micro menu", function()
 		fw.eq(_G["MiniMeterMenuRow2"]:GetAttribute("clickbutton"), SpellbookMicroButton, "the spellbook stands in")
 	end)
 
+	fw.it("skips a micro button the client keeps disabled", function()
+		CharacterMicroButton = CreateFrame("Button", "CharacterMicroButton")
+		EJMicroButton = CreateFrame("Button", "EJMicroButton")
+		EJMicroButton:Disable()
+
+		local labels = OpenMicroMenu()
+
+		fw.eq(#labels, 1, "only the character row")
+	end)
+
 	fw.it("keeps the menu open until the click is released", function()
 		CharacterMicroButton = CreateFrame("Button", "CharacterMicroButton")
 
