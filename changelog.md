@@ -1,5 +1,12 @@
 # Changelog
 
+## 3.3.3
+
+- Fixed micro menu errors on WoW Forever and other Classic clients.
+- Fixed windows opened from the micro menu causing "secret value" errors.
+- The micro menu now only lists windows your client has, and greys out ones your level has not unlocked yet.
+- Removed the Game Menu entry from the micro menu. Press Escape instead.
+
 ## 3.3.2
 
 Added WoW Forever support.
