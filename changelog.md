@@ -1,5 +1,9 @@
 # Changelog
 
+## 3.3.4
+
+Updated for patch 12.1.5.
+
 ## 3.3.3
 
 - Fixed micro menu errors on WoW Forever and other Classic clients.
